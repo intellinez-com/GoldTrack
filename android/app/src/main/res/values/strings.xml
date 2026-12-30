@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GoldTrack</string>
+    <string name="title_activity_main">GoldTrack</string>
+    <string name="package_name">com.goldtrack.app</string>
+    <string name="custom_url_scheme">com.goldtrack.app</string>
+    <!-- Google Sign-In: Web Client ID from Firebase Console → Authentication → Google provider -->
+    <!-- IMPORTANT: Replace this with your actual Web Client ID -->
+    <string name="server_client_id">813856483122-u6vicf1it1ksnjlk67q8a7pu8b3d9j6l.apps.googleusercontent.com</string>
+</resources>

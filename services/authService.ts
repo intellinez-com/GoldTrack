@@ -1,12 +1,17 @@
 /**
  * Firebase Authentication Service
- * Handles all authentication operations
+ * Handles all authentication operations.
+ * On native (Capacitor) platforms, Google Sign-In uses the native SDK
+ * via @codetrix-studio/capacitor-google-auth, then signs into Firebase
+ * with the returned credential.
  */
 
 import {
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
     signInWithPopup,
+    signInWithCredential,
+    GoogleAuthProvider,
     signOut,
     sendPasswordResetEmail,
     onAuthStateChanged,
@@ -14,8 +19,9 @@ import {
     updateProfile
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, googleProvider, db } from '../src/firebase'
+import { auth, googleProvider, db } from '../src/firebase';
 import { User } from '../types';
+import { Capacitor } from '@capacitor/core';
 
 /**
  * Sign up with email and password
@@ -94,13 +100,52 @@ export const signInWithEmail = async (
 };
 
 /**
- * Sign in with Google
+ * Sign in with Google — platform-aware.
+ * - Web: Uses Firebase's signInWithPopup (standard browser flow)
+ * - Native (Android/iOS): Uses native Google Sign-In via Capacitor plugin,
+ *   then exchanges the idToken for a Firebase credential.
  */
 export const signInWithGoogle = async (): Promise<User> => {
-    const result = await signInWithPopup(auth, googleProvider);
-    const firebaseUser = result.user;
+    let firebaseUser: FirebaseUser;
 
-    // Check if user already exists in Firestore
+    if (Capacitor.isNativePlatform()) {
+        // --- NATIVE: Use Capacitor Google Auth plugin ---
+        const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+
+        // Initialize the plugin (safe to call multiple times)
+        GoogleAuth.initialize({
+            clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+            scopes: ['profile', 'email'],
+            grantOfflineAccess: true,
+        });
+
+        const googleUser = await GoogleAuth.signIn();
+
+        // Get the ID token from the native sign-in result
+        const idToken = googleUser.authentication.idToken;
+        if (!idToken) {
+            throw new Error('No ID token returned from Google Sign-In');
+        }
+
+        // Create a Firebase credential with the Google ID token
+        const credential = GoogleAuthProvider.credential(idToken);
+        const userCredential = await signInWithCredential(auth, credential);
+        firebaseUser = userCredential.user;
+    } else {
+        // --- WEB: Use Firebase popup (existing behavior) ---
+        const result = await signInWithPopup(auth, googleProvider);
+        firebaseUser = result.user;
+    }
+
+    // --- Common: Sync user with Firestore ---
+    return await syncGoogleUserWithFirestore(firebaseUser);
+};
+
+/**
+ * After Google sign-in (native or web), sync the Firebase user with Firestore.
+ * Creates a new user document if this is the first sign-in.
+ */
+async function syncGoogleUserWithFirestore(firebaseUser: FirebaseUser): Promise<User> {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     const userDoc = await getDoc(userDocRef);
 
@@ -140,12 +185,23 @@ export const signInWithGoogle = async (): Promise<User> => {
     });
 
     return userData;
-};
+}
 
 /**
- * Sign out the current user
+ * Sign out the current user.
+ * On native, also signs out of the Google Auth plugin to clear the session.
  */
 export const logOut = async (): Promise<void> => {
+    // Sign out of native Google Auth if on a native platform
+    if (Capacitor.isNativePlatform()) {
+        try {
+            const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+            await GoogleAuth.signOut();
+        } catch (e) {
+            console.warn('GoogleAuth signOut failed (non-critical):', e);
+        }
+    }
+
     await signOut(auth);
 };
 

@@ -2,6 +2,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { initCapacitor } from './services/capacitorService';
+
+// Initialize Capacitor plugins (StatusBar, Keyboard, etc.)
+initCapacitor();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

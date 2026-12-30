@@ -30,3 +30,14 @@ serviceAccount*.json
 firebase-service-account*.json
 .env.arcfin
 .env.local
+
+# Capacitor / Native
+android/app/build/
+android/.gradle/
+android/build/
+android/local.properties
+android/keystore.properties
+android/app/google-services.json
+android/*.keystore
+*.keystore
+ios/App/Pods/
